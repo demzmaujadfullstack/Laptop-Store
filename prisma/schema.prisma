@@ -1,0 +1,183 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id              String    @id @default(cuid())
+  name            String
+  email           String    @unique
+  password        String
+  role            Role      @default(USER)
+  phone           String?
+  bio             String?
+  profileImage    String?
+  addresses       Address[]
+  orders          Order[]
+  cartItems       CartItem[]
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+model Address {
+  id            String    @id @default(cuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recipientName String
+  phone         String
+  addressLine   String
+  city          String
+  province      String
+  postalCode    String
+  isDefault     Boolean   @default(false)
+  orders        Order[]   // <- INI DITAMBAHKAN untuk relasi balik
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model Category {
+  id          String    @id @default(cuid())
+  name        String    @unique
+  description String?
+  image       String?
+  products    Product[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Product {
+  id          String    @id @default(cuid())
+  name        String
+  brand       String
+  price       Int
+  stock       Int
+  description String
+  image       String
+  categoryId  String
+  category    Category  @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  cartItems   CartItem[]
+  orderItems  OrderItem[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model CartItem {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  quantity  Int       @default(1)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model Order {
+  id               String          @id @default(cuid())
+  orderNumber      String          @unique
+  userId           String
+  user             User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  addressId        String
+  address          Address         @relation(fields: [addressId], references: [id]) // Address sudah punya orders[]
+  totalAmount      Int
+  paymentMethod    PaymentMethod
+  paymentStatus    PaymentStatus   @default(PENDING)
+  orderStatus      OrderStatus     @default(PENDING)
+  paymentProof     String?
+  paymentProofRejection String?
+  trackingNumber   String?
+  courier          String?
+  shippedAt        DateTime?
+  deliveredAt      DateTime?
+  orderItems       OrderItem[]
+  paymentConfirmations PaymentConfirmation[]
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+}
+
+model OrderItem {
+  id        String  @id @default(cuid())
+  orderId   String
+  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+  quantity  Int
+  price     Int
+}
+
+model PaymentConfirmation {
+  id          String   @id @default(cuid())
+  orderId     String
+  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  bank        String
+  amount      Int
+  proofImage  String
+  status      PaymentConfirmationStatus @default(PENDING)
+  adminNote   String?
+  confirmedAt DateTime?
+  createdAt   DateTime @default(now())
+}
+model BlogCategory {
+  id          String    @id @default(cuid())
+  name        String    @unique
+  slug        String    @unique
+  description String?
+  articles    BlogArticle[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model BlogArticle {
+  id          String    @id @default(cuid())
+  title       String
+  slug        String    @unique
+  content     String    // HTML content
+  excerpt     String    // Ringkasan pendek
+  image       String?
+  author      String    @default("Admin")
+  views       Int       @default(0)
+  categoryId  String
+  category    BlogCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  isPublished Boolean   @default(true)
+  publishedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+enum Role {
+  ADMIN
+  USER
+}
+
+enum PaymentMethod {
+  BCA
+  MANDIRI
+  OVO
+  GOPAY
+  QRIS
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum OrderStatus {
+  PENDING
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+enum PaymentConfirmationStatus {
+  PENDING
+  CONFIRMED
+  REJECTED
+}
